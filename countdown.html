@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cuenta Regresiva</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --border: rgba(255,255,255,0.06);
+      --accent: #c8ff00;
+      --accent-dim: rgba(200,255,0,0.12);
+      --text-primary: #f0f0f0;
+      --text-muted: rgba(255,255,255,0.3);
+      --glow: 0 0 40px rgba(200,255,0,0.15);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      font-family: 'DM Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    /* Fondo con ruido sutil */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 560px;
+      padding: 20px;
+    }
+
+    /* Estado de carga / error */
+    .status-screen {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 12px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 40px 0;
+    }
+    .status-screen .dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      margin-right: 10px;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.3; transform: scale(0.6); }
+    }
+
+    /* Config panel */
+    .config-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      margin-bottom: 16px;
+      animation: fadeIn 0.4s ease;
+    }
+
+    .config-panel h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      color: var(--accent);
+      font-size: 22px;
+      letter-spacing: 0.12em;
+      margin-bottom: 20px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .field input {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      color: var(--text-primary);
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .field input:focus {
+      border-color: rgba(200,255,0,0.4);
+    }
+    .field input::placeholder { color: var(--text-muted); }
+
+    .btn-connect {
+      width: 100%;
+      background: var(--accent);
+      color: #0a0a0f;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.15em;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      margin-top: 8px;
+    }
+    .btn-connect:hover { opacity: 0.85; }
+    .btn-connect:active { transform: scale(0.98); }
+
+    .help-text {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 16px;
+      line-height: 1.7;
+      letter-spacing: 0.05em;
+    }
+    .help-text a { color: var(--accent); text-decoration: none; }
+
+    /* Widget principal */
+    .widget {
+      display: none;
+      animation: fadeIn 0.6s ease;
+    }
+    .widget.visible { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Barra superior */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .indicator-dot {
+      width: 6px; height: 6px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulse 2s infinite;
+    }
+
+    .btn-reset {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-muted);
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      padding: 5px 10px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+    .btn-reset:hover {
+      border-color: rgba(255,255,255,0.2);
+      color: var(--text-primary);
+    }
+
+    /* Card principal del countdown */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 28px 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Línea decorativa accent */
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    /* Glow de fondo */
+    .card::after {
+      content: '';
+      position: absolute;
+      top: -60px; left: 50%;
+      transform: translateX(-50%);
+      width: 200px; height: 120px;
+      background: radial-gradient(ellipse, rgba(200,255,0,0.08), transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Countdown numbers */
+    .countdown-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 32px;
+    }
+
+    .unit-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .number {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(56px, 12vw, 88px);
+      line-height: 1;
+      color: var(--text-primary);
+      letter-spacing: 0.02em;
+      text-shadow: var(--glow);
+      transition: color 0.2s;
+      min-width: 2ch;
+      text-align: center;
+    }
+
+    .number.tick {
+      color: var(--accent);
+    }
+
+    .unit-label {
+      font-size: 9px;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .separator {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(40px, 8vw, 64px);
+      color: var(--text-muted);
+      line-height: 1;
+      opacity: 0.4;
+      padding-top: 4px;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.1; }
+    }
+
+    /* Progress bar */
+    .progress-container {
+      margin-top: 4px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .progress-label {
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .progress-pct {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--accent);
+    }
+
+    .progress-bar {
+      height: 3px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 1s linear;
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    /* Mensaje cuando termina */
+    .finished-msg {
+      text-align: center;
+      padding: 20px 0;
+    }
+    .finished-msg .big {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 48px;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      text-shadow: var(--glow);
+    }
+    .finished-msg .sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.2em;
+      margin-top: 8px;
+      text-transform: uppercase;
+    }
+
+    /* Footer del card */
+    .card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .source-badge {
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .notion-icon {
+      width: 14px; height: 14px;
+      opacity: 0.4;
+    }
+
+    .last-sync {
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Panel de configuración -->
+  <div class="config-panel" id="configPanel">
+    <h2>⚡ Configurar Widget</h2>
+
+    <div class="field">
+      <label>Notion Integration Token</label>
+      <input type="password" id="inputToken" placeholder="secret_xxxxxxxxxxxxxxxxxx" />
+    </div>
+
+    <div class="field">
+      <label>Database ID de Notion</label>
+      <input type="text" id="inputDbId" placeholder="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
+    </div>
+
+    <div class="field">
+      <label>Nombre de la propiedad Fecha</label>
+      <input type="text" id="inputPropName" placeholder="Fecha" value="Fecha" />
+    </div>
+
+    <div class="field">
+      <label>Filtrar por nombre de página (opcional)</label>
+      <input type="text" id="inputPageName" placeholder="Ej: Lanzamiento, Examen..." />
+    </div>
+
+    <button class="btn-connect" onclick="connect()">CONECTAR</button>
+
+    <div class="help-text">
+      ℹ️ Necesitás compartir tu base de datos con la integración en Notion.<br>
+      <a href="https://developers.notion.com/docs/create-a-notion-integration" target="_blank">¿Cómo obtener mi token?</a>
+    </div>
+  </div>
+
+  <!-- Widget visible -->
+  <div class="widget" id="widget">
+    <div class="top-bar">
+      <div class="indicator">
+        <div class="indicator-dot"></div>
+        En vivo desde Notion
+      </div>
+      <button class="btn-reset" onclick="resetConfig()">Reconfigurar</button>
+    </div>
+
+    <div class="card">
+      <div id="countdownContent">
+        <div class="status-screen"><span class="dot"></span>Cargando...</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const PROXY = 'https://corsproxy.io/?';
+
+  let targetDate = null;
+  let intervalId = null;
+  let config = {};
+
+  // ─── Cargar config guardada ───────────────────────────────────────────────
+  window.addEventListener('load', () => {
+    const saved = localStorage.getItem('notion_countdown_cfg');
+    if (saved) {
+      config = JSON.parse(saved);
+      document.getElementById('inputToken').value = config.token || '';
+      document.getElementById('inputDbId').value = config.dbId || '';
+      document.getElementById('inputPropName').value = config.propName || 'Fecha';
+      document.getElementById('inputPageName').value = config.pageName || '';
+      connect(true);
+    }
+  });
+
+  function resetConfig() {
+    localStorage.removeItem('notion_countdown_cfg');
+    clearInterval(intervalId);
+    document.getElementById('widget').classList.remove('visible');
+    document.getElementById('configPanel').style.display = 'block';
+  }
+
+  async function connect(silent = false) {
+    const token    = document.getElementById('inputToken').value.trim();
+    const dbId     = document.getElementById('inputDbId').value.trim();
+    const propName = document.getElementById('inputPropName').value.trim() || 'Fecha';
+    const pageName = document.getElementById('inputPageName').value.trim();
+
+    if (!token || !dbId) {
+      if (!silent) alert('Completá el Token y el Database ID.');
+      return;
+    }
+
+    config = { token, dbId, propName, pageName };
+    localStorage.setItem('notion_countdown_cfg', JSON.stringify(config));
+
+    document.getElementById('configPanel').style.display = 'none';
+    document.getElementById('widget').classList.add('visible');
+
+    await fetchNotionDate();
+
+    // Actualizar desde Notion cada 60s
+    clearInterval(intervalId);
+    intervalId = setInterval(fetchNotionDate, 60000);
+  }
+
+  async function fetchNotionDate() {
+    setContent(`<div class="status-screen"><span class="dot"></span>Conectando con Notion...</div>`);
+
+    try {
+      const body = {
+        page_size: 10,
+        sorts: [{ property: config.propName, direction: 'ascending' }]
+      };
+
+      if (config.pageName) {
+        body.filter = {
+          property: 'title',
+          title: { contains: config.pageName }
+        };
+      }
+
+      const url = `${PROXY}https://api.notion.com/v1/databases/${config.dbId}/query`;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${config.token}`,
+          'Notion-Version': '2022-06-28',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || `Error ${res.status}`);
+      }
+
+      const data = await res.json();
+
+      if (!data.results || data.results.length === 0) {
+        setContent(`<div class="status-screen">No se encontró ninguna página con esos criterios.</div>`);
+        return;
+      }
+
+      // Tomar la primera página con fecha válida en el futuro
+      let chosen = null;
+      const now = Date.now();
+
+      for (const page of data.results) {
+        const prop = page.properties[config.propName];
+        if (!prop) continue;
+
+        let dateStr = null;
+        if (prop.type === 'date' && prop.date?.start) {
+          dateStr = prop.date.start;
+        }
+        if (!dateStr) continue;
+
+        const d = new Date(dateStr);
+        if (d.getTime() > now) { chosen = d; break; }
+      }
+
+      if (!chosen) {
+        // Si no hay fechas futuras, mostrar la última
+        for (const page of data.results) {
+          const prop = page.properties[config.propName];
+          if (prop?.type === 'date' && prop.date?.start) {
+            chosen = new Date(prop.date.start);
+            break;
+          }
+        }
+      }
+
+      if (!chosen) {
+        setContent(`<div class="status-screen">No se encontró una propiedad de fecha válida.</div>`);
+        return;
+      }
+
+      targetDate = chosen;
+      startCountdown();
+
+    } catch (e) {
+      setContent(`<div class="status-screen">❌ Error: ${e.message}</div>`);
+    }
+  }
+
+  function startCountdown() {
+    renderTick();
+    clearInterval(window._tickId);
+    window._tickId = setInterval(renderTick, 1000);
+  }
+
+  function renderTick() {
+    const now = Date.now();
+    const diff = targetDate.getTime() - now;
+
+    if (diff <= 0) {
+      clearInterval(window._tickId);
+      setContent(`
+        <div class="finished-msg">
+          <div class="big">¡YA ES!</div>
+          <div class="sub">${fmtDate(targetDate)}</div>
+        </div>
+        ${footer()}
+      `);
+      return;
+    }
+
+    const totalSecs = Math.floor(diff / 1000);
+    const h = Math.floor(totalSecs / 3600);
+    const m = Math.floor((totalSecs % 3600) / 60);
+    const s = totalSecs % 60;
+
+    // Progress: usamos 24h como referencia si < 24h, sino días
+    const hoursTotal = diff / 3600000;
+    let pct = 0;
+    if (hoursTotal < 24) {
+      pct = Math.max(0, Math.min(100, (1 - diff / 86400000) * 100));
+    } else {
+      // Si queda más de 24h, mostramos progreso de la hora actual
+      pct = Math.max(0, Math.min(100, (1 - (s / 60)) * 100));
+    }
+
+    setContent(`
+      <div class="countdown-row">
+        <div class="unit-block">
+          <div class="number" id="numH">${pad(h)}</div>
+          <div class="unit-label">Horas</div>
+        </div>
+        <div class="separator">:</div>
+        <div class="unit-block">
+          <div class="number" id="numM">${pad(m)}</div>
+          <div class="unit-label">Minutos</div>
+        </div>
+        <div class="separator">:</div>
+        <div class="unit-block">
+          <div class="number" id="numS">${pad(s)}</div>
+          <div class="unit-label">Segundos</div>
+        </div>
+      </div>
+
+      <div class="progress-container">
+        <div class="progress-header">
+          <span class="progress-label">Progreso</span>
+          <span class="progress-pct">${pct.toFixed(1)}%</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${pct}%"></div>
+        </div>
+      </div>
+      ${footer()}
+    `);
+
+    // Animación del segundo
+    requestAnimationFrame(() => {
+      const el = document.getElementById('numS');
+      if (el) {
+        el.classList.add('tick');
+        setTimeout(() => el?.classList.remove('tick'), 150);
+      }
+    });
+  }
+
+  function footer() {
+    return `
+      <div class="card-footer">
+        <div class="source-badge">
+          <svg class="notion-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z"/>
+          </svg>
+          Notion
+        </div>
+        <div class="last-sync">${fmtDate(targetDate)}</div>
+      </div>
+    `;
+  }
+
+  function setContent(html) {
+    document.getElementById('countdownContent').innerHTML = html;
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function fmtDate(d) {
+    return d.toLocaleDateString('es-AR', {
+      day: '2-digit', month: 'short', year: 'numeric',
+      hour: '2-digit', minute: '2-digit'
+    });
+  }
+</script>
+</body>
+</html>
